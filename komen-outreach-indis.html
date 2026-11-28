@@ -31,8 +31,9 @@
   .status { font-size: 13px; margin-top: 10px; min-height: 18px; color: #5b6470; }
   .status.ok { color: #177245; }
   .status.err { color: #b3261e; }
-  input[type="url"], input[type="text"] { width: 100%; font-size: 15px; padding: 11px 12px; border: 1px solid #d4d4d8; border-radius: 10px; margin-bottom: 8px; font-family: inherit; color: #15181d; background: #fff; }
-  input[type="url"]:focus, input[type="text"]:focus { outline: none; border-color: #00A651; }
+  input[type="url"], input[type="text"], textarea { width: 100%; font-size: 15px; padding: 11px 12px; border: 1px solid #d4d4d8; border-radius: 10px; margin-bottom: 8px; font-family: inherit; color: #15181d; background: #fff; }
+  input[type="url"]:focus, input[type="text"]:focus, textarea:focus { outline: none; border-color: #00A651; }
+  textarea { resize: vertical; min-height: 110px; line-height: 1.5; }
   .item { border: 1px solid #e3f2e8; border-radius: 14px; padding: 14px; margin-bottom: 10px; background: #fff; }
   .item.done { opacity: 0.5; }
   .item.done .text { text-decoration: line-through; }
@@ -61,16 +62,16 @@
 <main>
   <section>
     <h2>Minta komen baru</h2>
-    <input type="url" id="inLink" placeholder="Paste link utas Threads di sini — contoh: https://www.threads.com/@orang/post/DgXxx" inputmode="url" autocomplete="off">
-    <input type="text" id="inNote" placeholder="Catatan buat gue (opsional) — contoh: komennya yang nyantai" autocomplete="off" maxlength="200">
+    <textarea id="inLinks" rows="5" placeholder="Paste link utas Threads, satu per baris — contoh:&#10;https://www.threads.com/@orang/post/DgXxx&#10;https://www.threads.com/@orang2/post/DgYyy"></textarea>
+    <input type="text" id="inNote" placeholder="Catatan buat gue (opsional, berlaku buat semua link) — contoh: komennya yang nyantai" autocomplete="off" maxlength="200">
     <div class="row">
       <button class="primary" id="btnKirim">Kirim ke Muse</button>
-      <span class="progress">Komennya muncul di bawah begitu siap (±10–15 menit).</span>
+      <span class="progress">Komennya muncul di bawah begitu siap (±10–15 menit per batch).</span>
     </div>
     <p class="status" id="statusKirim"></p>
     <h2 style="margin-top:16px;">Cara pakai (baca dulu)</h2>
     <ol class="rules">
-      <li>Paste link utasnya, ketuk <b>Kirim ke Muse</b> — gue ngecek tiap 10 menit.</li>
+      <li>Paste link utasnya — <b>boleh banyak sekaligus, satu per baris</b> (5 link sekaligus juga boleh) — ketuk <b>Kirim ke Muse</b>, gue ngecek tiap 10 menit.</li>
       <li>Gue baca utasnya terus bikinin komennya sesuai persona akun.</li>
       <li>Komen yang udah siap muncul di <b>Permintaan komen</b> di bawah — ketuk <b>Salin</b>, buka utasnya, tempel <b>MANUAL dari HP</b>.</li>
       <li>Jangan 5 komen dihajar sekaligus — <b>jeda 10–15 menit</b> antar komen, biar tidak ke-flag spam.</li>
@@ -289,36 +290,44 @@ function loadRequests() {
 }
 document.getElementById('btnReload').addEventListener('click', loadRequests);
 document.getElementById('btnKirim').addEventListener('click', function () {
-  var linkEl = document.getElementById('inLink');
+  var linksEl = document.getElementById('inLinks');
   var noteEl = document.getElementById('inNote');
   var st = document.getElementById('statusKirim');
-  var link = (linkEl.value || '').trim();
+  var raw = (linksEl.value || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+  var links = [];
+  raw.forEach(function (l) { if (links.indexOf(l) === -1) links.push(l); });
   var note = (noteEl.value || '').trim();
   st.className = 'status';
-  if (!link.includes('threads.com') || !link.includes('/post/')) {
-    st.textContent = 'Linknya belum bener — paste link utas Threads, yang ada /post/ di dalamnya.';
+  if (!links.length) {
+    st.textContent = 'Belum ada link — paste link utas Threads dulu, satu per baris.';
+    st.classList.add('err');
+    return;
+  }
+  var bad = links.filter(function (l) { return !l.includes('threads.com') || !l.includes('/post/'); });
+  if (bad.length) {
+    st.textContent = 'Ada ' + bad.length + ' baris yang bukan link utas Threads (harus ada threads.com + /post/): ' + bad.slice(0, 2).join(', ');
     st.classList.add('err');
     return;
   }
   var btn = document.getElementById('btnKirim');
   btn.disabled = true;
-  st.textContent = 'Mengirim…';
+  st.textContent = 'Mengirim ' + links.length + ' link…';
   fetch(WORKER + '/request', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ link: link, note: note })
+    body: JSON.stringify({ links: links, note: note })
   })
     .then(function (r) { return r.json().then(function (d) { return { http: r.status, d: d }; }); })
     .then(function (res) {
       btn.disabled = false;
       if (res.d && res.d.ok) {
-        st.textContent = 'Terkirim ✓ — komennya muncul di daftar bawah begitu siap (±10–15 menit). Daftarnya kebuka dalam ~1 menit.';
+        st.textContent = res.d.count + ' link terkirim ✓ — komennya muncul di daftar bawah begitu siap (±10–15 menit per batch). Daftarnya kebuka dalam ~1 menit.';
         st.classList.add('ok');
-        linkEl.value = '';
+        linksEl.value = '';
         noteEl.value = '';
         setTimeout(loadRequests, 65000);
       } else if (res.d && res.d.error === 'antrian_penuh') {
-        st.textContent = 'Antriannya lagi penuh (20 menunggu) — coba lagi nanti ya.';
+        st.textContent = 'Antriannya lagi penuh (maks 20 menunggu) — coba lagi nanti ya.';
         st.classList.add('err');
       } else {
         st.textContent = 'Gagal kirim — coba lagi.';
