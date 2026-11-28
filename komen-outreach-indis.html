@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#00A651">
+<title>Komen Outreach — inthiseconomy.hack</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; background: #fbfbfa; color: #15181d; }
+  header { background: #ffffff; border-bottom: 3px solid #00A651; padding: 18px 16px 14px; position: sticky; top: 0; z-index: 10; }
+  .brand { max-width: 760px; margin: 0 auto; }
+  .wordmark { font-family: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace; font-weight: 700; font-size: 19px; letter-spacing: -0.02em; color: #15181d; }
+  .wordmark .dot-hack { color: #00A651; }
+  header h1 { margin: 8px 0 0; font-size: 18px; letter-spacing: -0.01em; }
+  header p { margin: 5px 0 0; font-size: 13px; color: #5b6470; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px 14px 48px; }
+  section { background: #fff; border: 1px solid #e3f2e8; border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 12px rgba(0,0,0,0.04); }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  .rules { font-size: 13.5px; line-height: 1.65; margin: 0; padding-left: 18px; }
+  .rules li { margin-bottom: 4px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button, a.btn { font-size: 14px; padding: 10px 18px; border-radius: 999px; border: 1px solid #d4d4d8; background: #fff; color: #15181d; cursor: pointer; text-decoration: none; display: inline-block; }
+  button.primary, a.btn.primary { background: #177245; border-color: #177245; color: #fff; font-weight: 600; }
+  a.btn.open { border-color: #00A651; color: #177245; font-weight: 600; }
+  button:disabled { opacity: 0.55; }
+  button:active, a.btn:active { transform: translateY(1px); }
+  .progress { font-size: 13px; color: #5b6470; }
+  .status { font-size: 13px; margin-top: 10px; min-height: 18px; color: #5b6470; }
+  .status.ok { color: #177245; }
+  .item { border: 1px solid #e3f2e8; border-radius: 14px; padding: 14px; margin-bottom: 10px; background: #fff; }
+  .item.done { opacity: 0.5; }
+  .item.done .text { text-decoration: line-through; }
+  .num { font: 12px/1 ui-monospace, Menlo, Consolas, monospace; color: #177245; font-weight: 700; }
+  .who { font-size: 15px; font-weight: 600; line-height: 1.45; margin: 6px 0 2px; }
+  .topic { font-size: 13px; color: #5b6470; line-height: 1.5; margin-bottom: 10px; }
+  .text { font-size: 15px; line-height: 1.55; margin: 6px 0 12px; background: #f4faf6; border: 1px solid #e3f2e8; border-radius: 10px; padding: 10px 12px; }
+  .btnCopy.ok { background: #e3f2e8; border-color: #177245; color: #177245; }
+  .btnDone.on { background: #177245; border-color: #177245; color: #fff; font-weight: 600; }
+  footer { text-align: center; font-size: 12px; color: #a1a1aa; padding: 0 14px 24px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="wordmark">inthiseconomy<span class="dot-hack">.hack</span></div>
+    <h1>Komen Outreach — 5 Utas Target</h1>
+    <p>28 Nov 2026 • Salin komen, buka utasnya, komen MANUAL dari HP.</p>
+  </div>
+</header>
+<main>
+  <section>
+    <h2>Cara pakai (baca dulu)</h2>
+    <ol class="rules">
+      <li>Komen <b>MANUAL dari HP</b> — balasan via API / Tebar bisa disembunyikan Threads.</li>
+      <li>Ketuk <b>Buka utas</b>, lalu tempel komennya sebagai balasan di utas itu.</li>
+      <li>Jangan 5 komen dihajar sekaligus — <b>jeda 10–15 menit</b> antar komen, biar tidak ke-flag spam.</li>
+      <li>Jangan taro link di komen. Yang jualan itu bio + utas yang di-pin, bukan komennya.</li>
+      <li>Pastikan komenmu <b>tampil di kolom utas</b>, bukan cuma di tab Replies kamu.</li>
+    </ol>
+    <div class="row" style="margin-top:14px;">
+      <button class="primary" id="btnCopyAll">Salin semua (5 komen)</button>
+      <button id="btnReset">Reset tanda Sudah</button>
+      <span class="progress" id="progress"></span>
+    </div>
+    <p class="status" id="statusAll"></p>
+  </section>
+  <div id="list"></div>
+  <section>
+    <div class="row">
+      <button class="primary" id="btnCopyAll2">Salin semua (5 komen)</button>
+    </div>
+    <p class="status" id="statusAll2"></p>
+  </section>
+</main>
+<footer>Komen Outreach — inthiseconomy.hack • 28 Nov 2026 • Halaman ini berdiri sendiri.</footer>
+<script>
+var ITEMS = [
+{user:"@febetjahyono", topic:"Minta life hack hemat, nulis “in this economy” — 61 balasan, 14,4rb views.", url:"https://www.threads.com/@febetjahyono/post/DgRtFMfoHVW", text:"nah ini yang gue suka, saling sharing hack hemat gini, buat yang lagi survive in this economy, akun gue tempatnya diskusi tips sama ide cuan, mampir ya"},
+{user:"@angrynibellaa_", topic:"“in this economy semua apk dicoba buat dapetin tambahan cuan, tapi bingung caranya, berenti tengah jalan” — baru 20:30.", url:"https://www.threads.com/@angrynibellaa_/post/DgSXc4JmUV0", text:"relate banget, gue juga dulu nyoba sana sini sampe bingung sendiri, mampir ke akun gue dong, kita diskusi ide cuan sama cara hemat bareng-bareng 🥲"},
+{user:"@wishesmiii", topic:"Nanya gaji CPNS 8,6–9,2jt itu bruto apa udah bersih — 192 balasan, 228rb views.", url:"https://www.threads.com/@wishesmiii/post/DgQ6hUWkynj", text:"wah rame banget yang nanya gaji gini, buat yang lagi survive in this economy boleh mampir ke akun gue ya, ramein tempat diskusi tips sama cara hemat haha"},
+{user:"@bbygrf14", topic:"“boro-boro ngirit, keluar bentar abis 300rb” — baru 20:31.", url:"https://www.threads.com/@bbygrf14/post/DgSXhzNkzwj", text:"relate banget, keluar bentar dompet langsung tipis, mampir ke akun gue ya, kita sharing cara hemat biar dompet nggak jebol terus"},
+{user:"@anastia_simarmata", topic:"IRT nanya afiliator Shopee sebar linknya di mana — baru 43 menit, cuma 1 balasan.", url:"https://www.threads.com/@anastia_simarmata/post/DgSSlymH-zC", text:"wah ini pertanyaan bagus, gue juga dulu bingung mulainya dari mana, mampir ke akun gue yuk, kita diskusi ide cuan bareng bareng"}
+];
+var KEY = 'iehb-komen-outreach-done-v1';
+var done = {};
+try { done = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { done = {}; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) {} }
+function copyText(text, btn, doneLabel) {
+  function ok() {
+    if (!btn) return;
+    var old = btn.textContent;
+    btn.textContent = doneLabel || 'Tersalin ✓';
+    btn.classList.add('ok');
+    setTimeout(function () { btn.textContent = old; btn.classList.remove('ok'); }, 1500);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(ok, function () { fallback(); });
+  } else { fallback(); }
+  function fallback() {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); ok(); } catch (e) {}
+    ta.remove();
+  }
+}
+function render() {
+  var list = document.getElementById('list');
+  list.innerHTML = '';
+  var n = 0;
+  ITEMS.forEach(function (it, i) {
+    if (done[i]) n++;
+    var wrap = document.createElement('div');
+    wrap.className = 'item' + (done[i] ? ' done' : '');
+    var num = document.createElement('div');
+    num.className = 'num';
+    num.textContent = '#' + (i + 1) + ' / 5';
+    wrap.appendChild(num);
+    var who = document.createElement('div');
+    who.className = 'who';
+    who.textContent = it.user;
+    wrap.appendChild(who);
+    var topic = document.createElement('div');
+    topic.className = 'topic';
+    topic.textContent = it.topic;
+    wrap.appendChild(topic);
+    var t = document.createElement('div');
+    t.className = 'text';
+    t.textContent = it.text;
+    wrap.appendChild(t);
+    var row = document.createElement('div');
+    row.className = 'row';
+    var btnOpen = document.createElement('a');
+    btnOpen.className = 'btn open';
+    btnOpen.href = it.url;
+    btnOpen.target = '_blank';
+    btnOpen.rel = 'noopener';
+    btnOpen.textContent = 'Buka utas ↗';
+    var btnCopy = document.createElement('button');
+    btnCopy.textContent = 'Salin';
+    btnCopy.addEventListener('click', function () { copyText(it.text, btnCopy); });
+    var btnDone = document.createElement('button');
+    btnDone.className = done[i] ? 'on' : '';
+    btnDone.textContent = done[i] ? '✓ Sudah dikomen' : 'Sudah dikomen';
+    btnDone.addEventListener('click', function () {
+      done[i] = !done[i];
+      if (!done[i]) delete done[i];
+      save();
+      render();
+    });
+    row.appendChild(btnOpen);
+    row.appendChild(btnCopy);
+    row.appendChild(btnDone);
+    wrap.appendChild(row);
+    list.appendChild(wrap);
+  });
+  document.getElementById('progress').textContent = n + '/5 sudah dikomen';
+}
+function copyAll(btn, statusEl) {
+  var txt = ITEMS.map(function (it, i) { return (i + 1) + '. ' + it.text; }).join('\n');
+  copyText(txt, btn, 'Semua tersalin ✓');
+  if (statusEl) statusEl.textContent = '5 komen tersalin — tinggal tempel satu per satu di utasnya.';
+}
+document.getElementById('btnCopyAll').addEventListener('click', function () {
+  copyAll(this, document.getElementById('statusAll'));
+});
+document.getElementById('btnCopyAll2').addEventListener('click', function () {
+  copyAll(this, document.getElementById('statusAll2'));
+});
+document.getElementById('btnReset').addEventListener('click', function () {
+  if (!window.confirm('Reset semua tanda Sudah?')) return;
+  done = {};
+  save();
+  render();
+});
+render();
+</script>
+</body>
+</html>
