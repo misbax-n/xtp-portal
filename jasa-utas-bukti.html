@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#177245">
+<title>Komen Utas Bukti — inthiseconomy.hack</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; background: #fbfbfa; color: #1C1C1E; }
+  header { background: #177245; color: #fff; padding: 18px 16px 14px; position: sticky; top: 0; z-index: 10; }
+  .brand { max-width: 760px; margin: 0 auto; }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
+  header p { margin: 5px 0 0; font-size: 13px; color: #D9EADF; }
+  header a { color: #fff; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px 14px 48px; }
+  section { background: #fff; border: 1px solid #E4E4E7; border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 12px rgba(0,0,0,0.04); }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  .rules { font-size: 13.5px; line-height: 1.65; margin: 0; padding-left: 18px; }
+  .rules li { margin-bottom: 4px; }
+  .target { font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; background: #F4F4F2; border: 1px solid #ECECEA; border-radius: 10px; padding: 8px 10px; word-break: break-all; margin: 10px 0 0; }
+  .target a { color: #177245; text-decoration: none; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row.between { justify-content: space-between; }
+  button { font-size: 14px; padding: 10px 18px; border-radius: 999px; border: 1px solid #D4D4D8; background: #fff; color: #1C1C1E; cursor: pointer; }
+  button.primary { background: #177245; border-color: #177245; color: #fff; font-weight: 600; }
+  button:disabled { opacity: 0.55; }
+  button:active { transform: translateY(1px); }
+  .progress { font-size: 13px; color: #71717A; }
+  .status { font-size: 13px; margin-top: 10px; min-height: 18px; color: #71717A; }
+  .status.ok { color: #177245; }
+  .item { border: 1px solid #E4E4E7; border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; background: #fff; }
+  .item.done { opacity: 0.5; }
+  .item.done .text { text-decoration: line-through; }
+  .num { font: 12px/1 ui-monospace, Menlo, Consolas, monospace; color: #177245; font-weight: 700; }
+  .text { font-size: 15px; line-height: 1.5; margin: 6px 0 10px; }
+  .btnCopy.ok { background: #E3F0E8; border-color: #177245; color: #177245; }
+  .btnDone.on { background: #177245; border-color: #177245; color: #fff; font-weight: 600; }
+  footer { text-align: center; font-size: 12px; color: #A1A1AA; padding: 0 14px 24px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>Komen Utas Bukti &mdash; inthiseconomy.hack</h1>
+    <p>25 komen &middot; 28 Nov 2026 &middot; Buka link target di bawah, salin komen satu per satu, posting manual dari aplikasi Threads.</p>
+  </div>
+</header>
+<main>
+  <section>
+    <h2>Target</h2>
+    <div class="target"><a href="https://www.threads.com/@inthiseconomyhack/post/DgRqzDqjof1" target="_blank" rel="noopener">https://www.threads.com/@inthiseconomyhack/post/DgRqzDqjof1</a></div>
+    <h2 style="margin-top:16px;">Cara pakai (baca dulu)</h2>
+    <ol class="rules">
+      <li>Posting <b>MANUAL dari aplikasi Threads di HP</b> — bukan via API / tool otomatis. Balasan via API terbukti disembunyikan Threads.</li>
+      <li>Teks komen diposting <b>verbatim</b> — persis seperti tertulis, jangan diubah.</li>
+      <li><b>1 akun = 1 aksi</b>, jeda antar aksi <b>15&ndash;20 menit</b>. Jangan posting 25 sekaligus — sebar bertahap.</li>
+      <li>Tiap aksi kirim <b>link + screenshot</b> sebagai bukti komennya tampil di kolom utas (bukan cuma di tab Replies).</li>
+      <li>NO followers, NO like massal.</li>
+      <li>Ketuk <b>&ldquo;Sudah&rdquo;</b> setelah satu komen terposting — tandanya tersimpan di HP ini.</li>
+    </ol>
+    <div class="row" style="margin-top:14px;">
+      <button class="primary" id="btnCopyAll">Salin semua (25 komen)</button>
+      <button id="btnReset">Reset tanda Sudah</button>
+      <span class="progress" id="progress"></span>
+    </div>
+    <p class="status" id="statusAll"></p>
+  </section>
+  <div id="list"></div>
+  <section>
+    <div class="row">
+      <button class="primary" id="btnCopyAll2">Salin semua (25 komen)</button>
+    </div>
+    <p class="status" id="statusAll2"></p>
+  </section>
+</main>
+<footer>Komen Utas Bukti &mdash; inthiseconomy.hack &middot; 28 Nov 2026 &middot; Halaman ini berdiri sendiri.</footer>
+<script>
+var COMMENTS = [
+"gimana caranya kak",
+"aku mau dong",
+"kalau pakai hp doang bisa nggak kak",
+"modalnya berapa kak",
+"harus punya laptop nggak sih",
+"produknya cari di mana kak",
+"daftar affiliate-nya gimana kak",
+"harus bikin video nggak sih",
+"berapa lama pecah telur kak",
+"sehari posting berapa kali kak",
+"followers gue masih nol, bisa nggak ya",
+"jam berapa paling rame posting kak",
+"kalau stok habis gimana kak",
+"komisinya cair kapan kak",
+"perlu npwp nggak kak",
+"gue gaptek banget, bisa nggak ya",
+"linknya taruh di mana kak",
+"kalau buyer cancel gimana kak",
+"gue udah sebar link tapi belum ada yang beli",
+"mulai dari produk apa dulu kak",
+"komisinya dipotong pajak nggak kak",
+"harus punya toko sendiri nggak kak",
+"linknya boleh disebar di wa juga nggak kak",
+"kalau produknya habis, komisinya gimana kak",
+"gue mahasiswa, bisa nggak kak"
+];
+var KEY = 'iehb-jasa-utas-bukti-done-v1';
+var done = {};
+try { done = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { done = {}; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) {} }
+function copyText(text, btn, doneLabel) {
+  function ok() {
+    if (!btn) return;
+    var old = btn.textContent;
+    btn.textContent = doneLabel || 'Tersalin \u2713';
+    btn.classList.add('ok');
+    setTimeout(function () { btn.textContent = old; btn.classList.remove('ok'); }, 1500);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(ok, function () { fallback(); });
+  } else { fallback(); }
+  function fallback() {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); ok(); } catch (e) {}
+    ta.remove();
+  }
+}
+function render() {
+  var list = document.getElementById('list');
+  list.innerHTML = '';
+  var n = 0;
+  COMMENTS.forEach(function (c, i) {
+    if (done[i]) n++;
+    var wrap = document.createElement('div');
+    wrap.className = 'item' + (done[i] ? ' done' : '');
+    var num = document.createElement('div');
+    num.className = 'num';
+    num.textContent = '#' + (i + 1) + ' / 25';
+    wrap.appendChild(num);
+    var t = document.createElement('div');
+    t.className = 'text';
+    t.textContent = c;
+    wrap.appendChild(t);
+    var row = document.createElement('div');
+    row.className = 'row';
+    row.style.marginTop = '0';
+    var btnCopy = document.createElement('button');
+    btnCopy.textContent = 'Salin';
+    btnCopy.addEventListener('click', function () { copyText(c, btnCopy); });
+    var btnDone = document.createElement('button');
+    btnDone.className = done[i] ? 'on' : '';
+    btnDone.textContent = done[i] ? '\u2713 Sudah diposting' : 'Sudah diposting';
+    btnDone.addEventListener('click', function () {
+      done[i] = !done[i];
+      if (!done[i]) delete done[i];
+      save();
+      render();
+    });
+    row.appendChild(btnCopy);
+    row.appendChild(btnDone);
+    wrap.appendChild(row);
+    list.appendChild(wrap);
+  });
+  document.getElementById('progress').textContent = n + '/25 sudah diposting';
+}
+function copyAll(btn, statusEl) {
+  var txt = COMMENTS.map(function (c, i) { return (i + 1) + '. ' + c; }).join('\n');
+  copyText(txt, btn, 'Semua tersalin \u2713');
+  if (statusEl) statusEl.textContent = '25 komen tersalin \u2014 tinggal tempel satu per satu.';
+}
+document.getElementById('btnCopyAll').addEventListener('click', function () {
+  copyAll(this, document.getElementById('statusAll'));
+});
+document.getElementById('btnCopyAll2').addEventListener('click', function () {
+  copyAll(this, document.getElementById('statusAll2'));
+});
+document.getElementById('btnReset').addEventListener('click', function () {
+  if (!window.confirm('Reset semua tanda Sudah?')) return;
+  done = {};
+  save();
+  render();
+});
+render();
+</script>
+</body>
+</html>
