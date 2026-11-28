@@ -62,7 +62,7 @@
 <main>
   <section>
     <h2>Minta komen baru</h2>
-    <textarea id="inLinks" rows="5" placeholder="Paste link utas Threads, satu per baris — contoh:&#10;https://www.threads.com/@orang/post/DgXxx&#10;https://www.threads.com/@orang2/post/DgYyy"></textarea>
+    <textarea id="inLinks" rows="5" placeholder="Paste link utas Threads — satu per baris atau pisah spasi, contoh:&#10;https://www.threads.com/@orang/post/DgXxx&#10;https://www.threads.com/@orang2/post/DgYyy"></textarea>
     <input type="text" id="inNote" placeholder="Catatan buat gue (opsional, berlaku buat semua link) — contoh: komennya yang nyantai" autocomplete="off" maxlength="200">
     <div class="row">
       <button class="primary" id="btnKirim">Kirim ke Muse</button>
@@ -293,7 +293,8 @@ document.getElementById('btnKirim').addEventListener('click', function () {
   var linksEl = document.getElementById('inLinks');
   var noteEl = document.getElementById('inNote');
   var st = document.getElementById('statusKirim');
-  var raw = (linksEl.value || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+  // Pisah pakai spasi ATAU baris baru — biar paste tempelan spasi juga jalan.
+  var raw = (linksEl.value || '').split(/\s+/).map(function (s) { return s.trim().split('?')[0]; }).filter(Boolean);
   var links = [];
   raw.forEach(function (l) { if (links.indexOf(l) === -1) links.push(l); });
   var note = (noteEl.value || '').trim();
