@@ -30,15 +30,23 @@
   .progress { font-size: 13px; color: #5b6470; }
   .status { font-size: 13px; margin-top: 10px; min-height: 18px; color: #5b6470; }
   .status.ok { color: #177245; }
+  .status.err { color: #b3261e; }
+  input[type="url"], input[type="text"] { width: 100%; font-size: 15px; padding: 11px 12px; border: 1px solid #d4d4d8; border-radius: 10px; margin-bottom: 8px; font-family: inherit; color: #15181d; background: #fff; }
+  input[type="url"]:focus, input[type="text"]:focus { outline: none; border-color: #00A651; }
   .item { border: 1px solid #e3f2e8; border-radius: 14px; padding: 14px; margin-bottom: 10px; background: #fff; }
   .item.done { opacity: 0.5; }
   .item.done .text { text-decoration: line-through; }
   .num { font: 12px/1 ui-monospace, Menlo, Consolas, monospace; color: #177245; font-weight: 700; }
   .who { font-size: 15px; font-weight: 600; line-height: 1.45; margin: 6px 0 2px; }
-  .topic { font-size: 13px; color: #5b6470; line-height: 1.5; margin-bottom: 10px; }
+  .topic { font-size: 13px; color: #5b6470; line-height: 1.5; margin-bottom: 10px; word-break: break-all; }
   .text { font-size: 15px; line-height: 1.55; margin: 6px 0 12px; background: #f4faf6; border: 1px solid #e3f2e8; border-radius: 10px; padding: 10px 12px; }
+  .text.pending { background: #fafaf8; border-color: #e4e4e7; color: #5b6470; font-size: 13.5px; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 4px 10px; margin-left: 6px; vertical-align: 1px; }
+  .badge.wait { background: #f4faf6; color: #177245; border: 1px solid #00A651; }
+  .badge.ready { background: #177245; color: #fff; }
   .btnCopy.ok { background: #e3f2e8; border-color: #177245; color: #177245; }
   .btnDone.on { background: #177245; border-color: #177245; color: #fff; font-weight: 600; }
+  .empty { font-size: 13.5px; color: #5b6470; }
   footer { text-align: center; font-size: 12px; color: #a1a1aa; padding: 0 14px 24px; }
 </style>
 </head>
@@ -46,21 +54,39 @@
 <header>
   <div class="brand">
     <div class="wordmark">inthiseconomy<span class="dot-hack">.hack</span></div>
-    <h1>Komen Outreach — 5 Utas Target</h1>
-    <p>28 Nov 2026 • Salin komen, buka utasnya, komen MANUAL dari HP.</p>
+    <h1>Komen Outreach — Portal Clipboard</h1>
+    <p>28 Nov 2026 • Paste link utas, gue bikinin komennya, salin + komen MANUAL dari HP.</p>
   </div>
 </header>
 <main>
   <section>
-    <h2>Cara pakai (baca dulu)</h2>
+    <h2>Minta komen baru</h2>
+    <input type="url" id="inLink" placeholder="Paste link utas Threads di sini — contoh: https://www.threads.com/@orang/post/DgXxx" inputmode="url" autocomplete="off">
+    <input type="text" id="inNote" placeholder="Catatan buat gue (opsional) — contoh: komennya yang nyantai" autocomplete="off" maxlength="200">
+    <div class="row">
+      <button class="primary" id="btnKirim">Kirim ke Muse</button>
+      <span class="progress">Komennya muncul di bawah begitu siap (±10–15 menit).</span>
+    </div>
+    <p class="status" id="statusKirim"></p>
+    <h2 style="margin-top:16px;">Cara pakai (baca dulu)</h2>
     <ol class="rules">
-      <li>Komen <b>MANUAL dari HP</b> — balasan via API / Tebar bisa disembunyikan Threads.</li>
-      <li>Ketuk <b>Buka utas</b>, lalu tempel komennya sebagai balasan di utas itu.</li>
+      <li>Paste link utasnya, ketuk <b>Kirim ke Muse</b> — gue ngecek tiap 10 menit.</li>
+      <li>Gue baca utasnya terus bikinin komennya sesuai persona akun.</li>
+      <li>Komen yang udah siap muncul di <b>Permintaan komen</b> di bawah — ketuk <b>Salin</b>, buka utasnya, tempel <b>MANUAL dari HP</b>.</li>
       <li>Jangan 5 komen dihajar sekaligus — <b>jeda 10–15 menit</b> antar komen, biar tidak ke-flag spam.</li>
       <li>Jangan taro link di komen. Yang jualan itu bio + utas yang di-pin, bukan komennya.</li>
-      <li>Pastikan komenmu <b>tampil di kolom utas</b>, bukan cuma di tab Replies kamu.</li>
     </ol>
-    <div class="row" style="margin-top:14px;">
+  </section>
+  <section>
+    <div class="row" style="justify-content: space-between;">
+      <h2 style="margin:0;">Permintaan komen</h2>
+      <button id="btnReload">Muat ulang ↻</button>
+    </div>
+    <div id="reqList" style="margin-top:12px;"><p class="empty">Memuat…</p></div>
+  </section>
+  <section>
+    <h2>Komen siap — batch 1 (28 Nov)</h2>
+    <div class="row" style="margin-top:0;">
       <button class="primary" id="btnCopyAll">Salin semua (5 komen)</button>
       <button id="btnReset">Reset tanda Sudah</button>
       <span class="progress" id="progress"></span>
@@ -77,6 +103,7 @@
 </main>
 <footer>Komen Outreach — inthiseconomy.hack • 28 Nov 2026 • Halaman ini berdiri sendiri.</footer>
 <script>
+var WORKER = 'https://indis-komen-intake.josgantengngg.workers.dev';
 var ITEMS = [
 {user:"@febetjahyono", topic:"Minta life hack hemat, nulis “in this economy” — 61 balasan, 14,4rb views.", url:"https://www.threads.com/@febetjahyono/post/DgRtFMfoHVW", text:"nah ini yang gue suka, saling sharing hack hemat gini, buat yang lagi survive in this economy, akun gue tempatnya diskusi tips sama ide cuan, mampir ya"},
 {user:"@angrynibellaa_", topic:"“in this economy semua apk dicoba buat dapetin tambahan cuan, tapi bingung caranya, berenti tengah jalan” — baru 20:30.", url:"https://www.threads.com/@angrynibellaa_/post/DgSXc4JmUV0", text:"relate banget, gue juga dulu nyoba sana sini sampe bingung sendiri, mampir ke akun gue dong, kita diskusi ide cuan sama cara hemat bareng-bareng 🥲"},
@@ -180,6 +207,131 @@ document.getElementById('btnReset').addEventListener('click', function () {
   render();
 });
 render();
+
+/* --- Permintaan komen (live dari Worker) --- */
+var REQ_KEY = 'iehb-komen-outreach-req-done-v1';
+var reqDone = {};
+try { reqDone = JSON.parse(localStorage.getItem(REQ_KEY) || '{}') || {}; } catch (e) { reqDone = {}; }
+function reqSave() { try { localStorage.setItem(REQ_KEY, JSON.stringify(reqDone)); } catch (e) {} }
+function esc(s) { return String(s == null ? '' : s); }
+function loadRequests() {
+  var box = document.getElementById('reqList');
+  fetch(WORKER + '/requests')
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      var reqs = (d && d.requests) || [];
+      box.innerHTML = '';
+      if (!reqs.length) {
+        var p = document.createElement('p');
+        p.className = 'empty';
+        p.textContent = 'Belum ada permintaan — paste link utas di atas buat minta komen.';
+        box.appendChild(p);
+        return;
+      }
+      reqs.forEach(function (it) {
+        var wrap = document.createElement('div');
+        wrap.className = 'item' + (reqDone[it.id] ? ' done' : '');
+        var num = document.createElement('div');
+        num.className = 'num';
+        var badge = document.createElement('span');
+        badge.className = 'badge ' + (it.status === 'siap' ? 'ready' : 'wait');
+        badge.textContent = it.status === 'siap' ? '✓ Siap disalin' : '⏳ Menunggu';
+        num.textContent = (it.created_at || '').slice(0, 10) + ' ' + (it.created_at || '').slice(11, 16);
+        num.appendChild(badge);
+        wrap.appendChild(num);
+        var topic = document.createElement('div');
+        topic.className = 'topic';
+        topic.textContent = it.link + (it.note ? ' — “' + it.note + '”' : '');
+        wrap.appendChild(topic);
+        if (it.draft) {
+          var t = document.createElement('div');
+          t.className = 'text';
+          t.textContent = it.draft;
+          wrap.appendChild(t);
+        } else {
+          var t2 = document.createElement('div');
+          t2.className = 'text pending';
+          t2.textContent = 'Lagi diproses — komennya muncul di sini begitu siap. Cek lagi beberapa menit lagi, atau tunggu kabar di chat.';
+          wrap.appendChild(t2);
+        }
+        var row = document.createElement('div');
+        row.className = 'row';
+        var btnOpen = document.createElement('a');
+        btnOpen.className = 'btn open';
+        btnOpen.href = it.link;
+        btnOpen.target = '_blank';
+        btnOpen.rel = 'noopener';
+        btnOpen.textContent = 'Buka utas ↗';
+        row.appendChild(btnOpen);
+        if (it.draft) {
+          var btnCopy = document.createElement('button');
+          btnCopy.textContent = 'Salin';
+          btnCopy.addEventListener('click', function () { copyText(it.draft, btnCopy); });
+          row.appendChild(btnCopy);
+        }
+        var btnDone = document.createElement('button');
+        btnDone.className = reqDone[it.id] ? 'on' : '';
+        btnDone.textContent = reqDone[it.id] ? '✓ Sudah dikomen' : 'Sudah dikomen';
+        btnDone.addEventListener('click', function () {
+          reqDone[it.id] = !reqDone[it.id];
+          if (!reqDone[it.id]) delete reqDone[it.id];
+          reqSave();
+          loadRequests();
+        });
+        row.appendChild(btnDone);
+        wrap.appendChild(row);
+        box.appendChild(wrap);
+      });
+    })
+    .catch(function () {
+      box.innerHTML = '<p class="empty">Gagal memuat daftar — ketuk Muat ulang ↻ buat coba lagi.</p>';
+    });
+}
+document.getElementById('btnReload').addEventListener('click', loadRequests);
+document.getElementById('btnKirim').addEventListener('click', function () {
+  var linkEl = document.getElementById('inLink');
+  var noteEl = document.getElementById('inNote');
+  var st = document.getElementById('statusKirim');
+  var link = (linkEl.value || '').trim();
+  var note = (noteEl.value || '').trim();
+  st.className = 'status';
+  if (!link.includes('threads.com') || !link.includes('/post/')) {
+    st.textContent = 'Linknya belum bener — paste link utas Threads, yang ada /post/ di dalamnya.';
+    st.classList.add('err');
+    return;
+  }
+  var btn = document.getElementById('btnKirim');
+  btn.disabled = true;
+  st.textContent = 'Mengirim…';
+  fetch(WORKER + '/request', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ link: link, note: note })
+  })
+    .then(function (r) { return r.json().then(function (d) { return { http: r.status, d: d }; }); })
+    .then(function (res) {
+      btn.disabled = false;
+      if (res.d && res.d.ok) {
+        st.textContent = 'Terkirim ✓ — komennya muncul di daftar bawah begitu siap (±10–15 menit). Daftarnya kebuka dalam ~1 menit.';
+        st.classList.add('ok');
+        linkEl.value = '';
+        noteEl.value = '';
+        setTimeout(loadRequests, 65000);
+      } else if (res.d && res.d.error === 'antrian_penuh') {
+        st.textContent = 'Antriannya lagi penuh (20 menunggu) — coba lagi nanti ya.';
+        st.classList.add('err');
+      } else {
+        st.textContent = 'Gagal kirim — coba lagi.';
+        st.classList.add('err');
+      }
+    })
+    .catch(function () {
+      btn.disabled = false;
+      st.textContent = 'Gagal kirim — cek koneksi, coba lagi.';
+      st.classList.add('err');
+    });
+});
+loadRequests();
 </script>
 </body>
 </html>
