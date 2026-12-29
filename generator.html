@@ -673,11 +673,23 @@ if (typeof document !== 'undefined') {
       if (!isValidNtfyTopic(topic)) { statusNtfy.textContent = 'Nama topik tidak valid — harus nama topik ntfy tanpa spasi dan tanpa garis miring.'; return; }
       var req = buildNtfyRequest(topic, currentLink, currentPayload.items.length, currentPayload.users.length);
       statusNtfy.textContent = 'Mengirim notif...';
-      fetch(req.url, { method: 'POST', headers: req.headers, body: req.body })
-        .then(function (res) {
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          return res.json();
-        })
+      // Proxy Worker bisa kena kuota harian ntfy.sh per IP bersama (502/429);
+      // coba ulang beberapa kali, percobaan berikutnya biasanya lolos.
+      function attemptSend(left) {
+        return fetch(req.url, { method: 'POST', headers: req.headers, body: req.body })
+          .then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+          })
+          .catch(function (e) {
+            if (left > 1) {
+              statusNtfy.textContent = 'Mengirim notif... (mencoba lagi)';
+              return new Promise(function (resolve) { setTimeout(resolve, 1500); }).then(function () { return attemptSend(left - 1); });
+            }
+            throw e;
+          });
+      }
+      attemptSend(8)
         .then(function () { statusNtfy.textContent = 'Notif terkirim ke topik ' + topic + '. Cek 5 HP.'; })
         .catch(function (e) { statusNtfy.textContent = 'Gagal kirim notif: ' + (e && e.message ? e.message : e) + '. Cek internet, lalu coba lagi.'; });
     }

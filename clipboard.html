@@ -310,7 +310,7 @@ if (typeof document !== 'undefined') {
       btnSend.textContent = 'Mengirim\u2026';
       statusSend.textContent = '';
       statusSend.className = 'status';
-      postLink(body, 2).then(function () {
+      postLink(body, 6).then(function () {
         statusSend.textContent = 'Terkirim \u2713 \u2014 masuk ke HP master.';
         statusSend.className = 'status ok';
         urlInput.value = '';
