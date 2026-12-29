@@ -684,12 +684,12 @@ if (typeof document !== 'undefined') {
           .catch(function (e) {
             if (left > 1) {
               statusNtfy.textContent = 'Mengirim notif... (mencoba lagi)';
-              return new Promise(function (resolve) { setTimeout(resolve, 1500); }).then(function () { return attemptSend(left - 1); });
+              return new Promise(function (resolve) { setTimeout(resolve, 800); }).then(function () { return attemptSend(left - 1); });
             }
             throw e;
           });
       }
-      attemptSend(8)
+      attemptSend(12)
         .then(function () { statusNtfy.textContent = 'Notif terkirim ke topik ' + topic + '. Cek 5 HP.'; })
         .catch(function (e) { statusNtfy.textContent = 'Gagal kirim notif: ' + (e && e.message ? e.message : e) + '. Cek internet, lalu coba lagi.'; });
     }

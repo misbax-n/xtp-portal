@@ -293,7 +293,7 @@ if (typeof document !== 'undefined') {
         })
         .catch(function (err) {
           if (attemptsLeft > 1) {
-            return new Promise(function (resolve) { setTimeout(resolve, 2000); }).then(function () { return postLink(body, attemptsLeft - 1); });
+            return new Promise(function (resolve) { setTimeout(resolve, 800); }).then(function () { return postLink(body, attemptsLeft - 1); });
           }
           throw err;
         });
@@ -310,7 +310,7 @@ if (typeof document !== 'undefined') {
       btnSend.textContent = 'Mengirim\u2026';
       statusSend.textContent = '';
       statusSend.className = 'status';
-      postLink(body, 6).then(function () {
+      postLink(body, 10).then(function () {
         statusSend.textContent = 'Terkirim \u2713 \u2014 masuk ke HP master.';
         statusSend.className = 'status ok';
         urlInput.value = '';
