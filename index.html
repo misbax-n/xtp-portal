@@ -197,9 +197,9 @@ if (typeof document !== 'undefined') {
       keys.forEach(function (k) {
         chain = chain.then(function () {
           var want = syncPending[k];
-          return fetch('https://xtp-posted-signal.josgantengngg.workers.dev/ntfy', {
+          return fetch('https://xtp-notify.pages.dev/ntfy', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
             body: JSON.stringify({ topic: syncTopic, message: syncEventBody(batchIdOf(payload), Number(k), want) })
           }).then(function (res) {
             if (!res.ok) throw new Error('HTTP ' + res.status);
