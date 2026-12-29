@@ -476,7 +476,7 @@ function buildAssignment(cards, usernames, linkTarget, rng) {
 function isFileUrl(u) {
   return String(u || '').indexOf('file://') === 0;
 }
-function buildNtfyRequest(topic, link, itemCount, userCount) {
+function buildNtfyRequest(topic, link, itemCount, userCount, msgId) {
   var t = String(topic || '').trim();
   // ntfy.sh memblokir publish langsung dari halaman web lain (403/CORS),
   // jadi kirim lewat proxy Worker XTP yang meneruskan ke ntfy.sh server-side.
@@ -484,6 +484,7 @@ function buildNtfyRequest(topic, link, itemCount, userCount) {
     url: 'https://xtp-posted-signal.josgantengngg.workers.dev/ntfy',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      id: String(msgId || ''),
       topic: t,
       title: 'Tugas baru XTP',
       click: String(link || ''),
@@ -671,54 +672,78 @@ if (typeof document !== 'undefined') {
       var topic = ntfyTopicEl.value.trim();
       if (!topic) { statusNtfy.textContent = 'Isi nama topik ntfy dulu.'; return; }
       if (!isValidNtfyTopic(topic)) { statusNtfy.textContent = 'Nama topik tidak valid — harus nama topik ntfy tanpa spasi dan tanpa garis miring.'; return; }
-      var req = buildNtfyRequest(topic, currentLink, currentPayload.items.length, currentPayload.users.length);
+      var msgId = 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      var req = buildNtfyRequest(topic, currentLink, currentPayload.items.length, currentPayload.users.length, msgId);
       var btnNotify = document.getElementById('btnNotify');
       if (btnNotify.disabled) return;
       btnNotify.disabled = true;
-      // Proxy Worker bisa kena kuota harian ntfy.sh per IP bersama (502/429),
-      // jadi coba ulang; tapi tiap percobaan dibatasi timeout dan total waktu
-      // dibatasi, supaya status tidak menggantung di "Mengirim notif...".
-      var MAX_ATTEMPTS = 12;
-      var ATTEMPT_TIMEOUT_MS = 7000;
-      var TOTAL_DEADLINE_MS = 40000;
+      // Server menerima notif ke antrean lalu meneruskan ke ntfy.sh dengan
+      // retry di sisi server (kuota ntfy.sh per IP bersama sering 429), jadi
+      // HP tidak perlu menunggu upstream. Status dicek sampai terkirim.
       var startedAt = Date.now();
-      function attemptSend(n) {
-        statusNtfy.textContent = 'Mengirim notif... (percobaan ' + n + '/' + MAX_ATTEMPTS + ')';
+      function fetchTimeout(url, opts, ms) {
         var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-        var timer = controller ? setTimeout(function () { controller.abort(); }, ATTEMPT_TIMEOUT_MS) : null;
-        var opts = { method: 'POST', headers: req.headers, body: req.body };
+        var timer = controller ? setTimeout(function () { controller.abort(); }, ms) : null;
         if (controller) opts.signal = controller.signal;
-        return fetch(req.url, opts)
+        return fetch(url, opts).then(function (res) {
+          if (timer) clearTimeout(timer);
+          return res;
+        }, function (e) {
+          if (timer) clearTimeout(timer);
+          throw (e && e.name === 'AbortError') ? new Error('timeout ' + Math.round(ms / 1000) + ' detik') : e;
+        });
+      }
+      function queueSend(n) {
+        statusNtfy.textContent = 'Mengirim notif... (percobaan ' + n + '/4)';
+        return fetchTimeout(req.url, { method: 'POST', headers: req.headers, body: req.body }, 15000)
           .then(function (res) {
             if (!res.ok) throw new Error('HTTP ' + res.status);
             return res.json();
           })
-          .then(function (data) {
-            if (timer) clearTimeout(timer);
-            return { data: data, attempts: n };
-          })
           .catch(function (e) {
-            if (timer) clearTimeout(timer);
-            var err = (e && e.name === 'AbortError')
-              ? new Error('timeout ' + Math.round(ATTEMPT_TIMEOUT_MS / 1000) + ' detik')
-              : e;
-            var elapsed = Date.now() - startedAt;
-            if (n < MAX_ATTEMPTS && elapsed + 800 < TOTAL_DEADLINE_MS) {
-              statusNtfy.textContent = 'Mengirim notif... (percobaan ' + n + ' gagal: ' + (err && err.message ? err.message : err) + ', mencoba lagi)';
-              return new Promise(function (resolve) { setTimeout(resolve, 800); }).then(function () { return attemptSend(n + 1); });
+            if (n < 4) {
+              statusNtfy.textContent = 'Mengirim notif... (percobaan ' + n + ' gagal: ' + (e && e.message ? e.message : e) + ', mencoba lagi)';
+              return new Promise(function (resolve) { setTimeout(resolve, 1000); }).then(function () { return queueSend(n + 1); });
             }
-            err.attempts = n;
-            throw err;
+            e.attempts = n;
+            throw e;
           });
       }
-      attemptSend(1)
-        .then(function (r) {
+      function pollDelivered() {
+        var deadline = Date.now() + 180000;
+        function poll() {
+          return fetchTimeout('https://xtp-posted-signal.josgantengngg.workers.dev/ntfy-status?id=' + encodeURIComponent(msgId), { method: 'GET' }, 10000)
+            .then(function (res) { return res.json(); })
+            .then(function (data) {
+              if (data && data.state === 'delivered') return true;
+              if (data && data.state === 'failed') throw new Error('ditolak ntfy.sh (HTTP ' + (data.status || '?') + ')');
+              if (Date.now() > deadline) return false;
+              var secs = Math.round((Date.now() - startedAt) / 1000);
+              statusNtfy.textContent = 'Notif di antrean server, meneruskan ke 5 HP... (' + secs + ' detik)';
+              return new Promise(function (resolve) { setTimeout(resolve, 3000); }).then(poll);
+            })
+            .catch(function (e) {
+              if (e && /ditolak/.test(e.message || '')) throw e;
+              if (Date.now() > deadline) return false;
+              return new Promise(function (resolve) { setTimeout(resolve, 3000); }).then(poll);
+            });
+        }
+        return poll();
+      }
+      queueSend(1)
+        .then(function () {
+          statusNtfy.textContent = 'Notif diterima server, meneruskan ke 5 HP...';
+          return pollDelivered();
+        })
+        .then(function (delivered) {
           var secs = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
-          statusNtfy.textContent = 'Notif terkirim \u2713 (percobaan ' + r.attempts + ', ' + secs + ' detik). Cek 5 HP.';
+          statusNtfy.textContent = delivered
+            ? 'Notif terkirim \u2713 (' + secs + ' detik). Cek 5 HP.'
+            : 'Notif masih di antrean server (' + secs + ' detik) dan akan terus dicoba otomatis sampai terkirim. Cek 5 HP sebentar lagi.';
         })
         .catch(function (e) {
           var secs = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
-          statusNtfy.textContent = 'Gagal kirim notif setelah ' + (e && e.attempts ? e.attempts : MAX_ATTEMPTS) + ' percobaan (' + secs + ' detik): ' + (e && e.message ? e.message : e) + '. Cek internet, lalu tekan Kirim notif lagi.';
+          statusNtfy.textContent = 'Gagal kirim notif setelah ' + (e && e.attempts ? e.attempts : 4) + ' percobaan (' + secs + ' detik): ' + (e && e.message ? e.message : e) + '. Cek internet, lalu tekan Kirim notif lagi.';
         })
         .then(function () { btnNotify.disabled = false; });
     }
