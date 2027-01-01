@@ -171,10 +171,10 @@
     <div class="row">
       <button id="btnCopyPayload" disabled>Salin payload</button>
     </div>
-    <label for="ntfyTopic">Topik ntfy (sama di semua HP — jangan disebar ke orang lain)</label>
+    <label for="ntfyTopic">Topik sinkron tanda selesai ntfy (sama di semua HP — jangan disebar ke orang lain)</label>
     <input type="text" id="ntfyTopic" value="xtp-portal-d4a542905456879a52e0bb34">
     <div class="row">
-      <button class="primary" id="btnNotify" disabled>Kirim notif ke 5 HP</button>
+      <button class="primary" id="btnNotify" disabled>Kirim notif Telegram ke 5 HP</button>
     </div>
     <p class="status" id="statusNtfy"></p>
     <p class="hint">Pola acak: tiap kali paket dibuat, pembagian tugas ke tiap usn diacak. Kartu /utas dipecah jadi OP + tiap komen rantai, dipetakan ke usn sesuai label [Akun]. Link target dari halaman 1 dipakai untuk komen satuan. Kartu berlabel Persona: langsung ke akunnya tanpa acak; kartu [Slot n] tanpa label Persona: ikut urutan slot (Slot 1 ke kolom usn 1, dst.); kartu tanpa label apa pun tetap diacak. Kartu komen tanpa link target tidak bisa dibuat jadi paket portal.</p>
@@ -494,6 +494,14 @@ function buildNtfyRequest(topic, link, itemCount, userCount, msgId) {
     })
   };
 }
+
+function buildTelegramRequest(link, itemCount, userCount) {
+  return {
+    url: 'https://xtp-notify.pages.dev/telegram',
+    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+    body: JSON.stringify({ link: String(link || ''), itemCount: itemCount, userCount: userCount })
+  };
+}
 function stateTopicFor(topic) {
   var t = String(topic || '').trim();
   return t ? t + '-tandai' : '';
@@ -519,7 +527,7 @@ function decodePayload(str) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { parseScenarios: parseScenarios, countAccounts: countAccounts, buildOrder: buildOrder, expandCard: expandCard, buildAssignment: buildAssignment, encodePayload: encodePayload, decodePayload: decodePayload, cleanUsernames: cleanUsernames, extractCardLink: extractCardLink, splitChainSegments: splitChainSegments, shareChainAcrossOptions: shareChainAcrossOptions, isFileUrl: isFileUrl, buildNtfyRequest: buildNtfyRequest, stateTopicFor: stateTopicFor, attachSyncTopic: attachSyncTopic, DEFAULT_USERS: DEFAULT_USERS, resolveUsernames: resolveUsernames, isValidNtfyTopic: isValidNtfyTopic, resolvePersona: resolvePersona, extractPersona: extractPersona, stripPersonaLines: stripPersonaLines, linklessSingles: linklessSingles };
+  module.exports = { parseScenarios: parseScenarios, countAccounts: countAccounts, buildOrder: buildOrder, expandCard: expandCard, buildAssignment: buildAssignment, encodePayload: encodePayload, decodePayload: decodePayload, cleanUsernames: cleanUsernames, extractCardLink: extractCardLink, splitChainSegments: splitChainSegments, shareChainAcrossOptions: shareChainAcrossOptions, isFileUrl: isFileUrl, buildNtfyRequest: buildNtfyRequest, buildTelegramRequest: buildTelegramRequest, stateTopicFor: stateTopicFor, attachSyncTopic: attachSyncTopic, DEFAULT_USERS: DEFAULT_USERS, resolveUsernames: resolveUsernames, isValidNtfyTopic: isValidNtfyTopic, resolvePersona: resolvePersona, extractPersona: extractPersona, stripPersonaLines: stripPersonaLines, linklessSingles: linklessSingles };
 }
 
 if (typeof document !== 'undefined') {
@@ -666,7 +674,7 @@ if (typeof document !== 'undefined') {
     portalUrlEl.addEventListener('input', savePortalSettings);
     ntfyTopicEl.addEventListener('input', savePortalSettings);
 
-    function sendNtfy() {
+    function sendNtfyFallback() {
       if (!currentPayload || !currentLink) { statusNtfy.textContent = 'Buat paket portal dulu.'; return; }
       if (isFileUrl(currentLink)) { statusNtfy.textContent = 'Link masih file lokal — isi Alamat file portal dengan URL GitHub Pages, buat paket lagi, baru kirim notif.'; return; }
       var topic = ntfyTopicEl.value.trim();
@@ -675,8 +683,6 @@ if (typeof document !== 'undefined') {
       var msgId = 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
       var req = buildNtfyRequest(topic, currentLink, currentPayload.items.length, currentPayload.users.length, msgId);
       var btnNotify = document.getElementById('btnNotify');
-      if (btnNotify.disabled) return;
-      btnNotify.disabled = true;
       // Server menerima notif ke antrean lalu meneruskan ke ntfy.sh dengan
       // retry di sisi server (kuota ntfy.sh per IP bersama sering 429), jadi
       // HP tidak perlu menunggu upstream. Status dicek sampai terkirim.
@@ -748,6 +754,43 @@ if (typeof document !== 'undefined') {
         .then(function () { btnNotify.disabled = false; });
     }
     document.getElementById('btnNotify').addEventListener('click', sendNtfy);
+
+
+    function sendNtfy() {
+      if (!currentPayload || !currentLink) { statusNtfy.textContent = 'Buat paket portal dulu.'; return; }
+      if (isFileUrl(currentLink)) { statusNtfy.textContent = 'Link masih file lokal — isi Alamat file portal dengan URL GitHub Pages, buat paket lagi, baru kirim notif.'; return; }
+      var btnNotify = document.getElementById('btnNotify');
+      if (btnNotify.disabled) return;
+      btnNotify.disabled = true;
+      statusNtfy.textContent = 'Mengirim notif Telegram...';
+      var startedAt = Date.now();
+      var req = buildTelegramRequest(currentLink, currentPayload.items.length, currentPayload.users.length);
+      var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var timer = controller ? setTimeout(function () { controller.abort(); }, 15000) : null;
+      fetch(req.url, { method: 'POST', headers: req.headers, body: req.body, signal: controller ? controller.signal : undefined })
+        .then(function (res) {
+          if (timer) clearTimeout(timer);
+          return res.json().catch(function () { return {}; }).then(function (data) {
+            if (res.ok && data.ok) {
+              var secs = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+              statusNtfy.textContent = 'Notif Telegram terkirim \u2713 (' + secs + ' detik). Cek grup ntfy_xtp.';
+              btnNotify.disabled = false;
+              return;
+            }
+            if (res.status === 503 && data.error === 'secret_not_configured') {
+              statusNtfy.textContent = 'Secret Telegram belum dipasang, memakai ntfy sementara...';
+              sendNtfyFallback();
+              return;
+            }
+            throw new Error(data.error || ('HTTP ' + res.status));
+          });
+        })
+        .catch(function (e) {
+          if (timer) clearTimeout(timer);
+          statusNtfy.textContent = 'Gagal kirim notif Telegram: ' + (e && e.name === 'AbortError' ? 'timeout 15 detik' : (e && e.message ? e.message : e)) + '. Cek internet, lalu tekan Kirim notif lagi.';
+          btnNotify.disabled = false;
+        });
+    }
 
     function buildPortalPackage() {
       var picked = pickedCards();
